@@ -363,22 +363,22 @@ Auth: the `Integrations` policy (scope `leohr.integrations`). Slice: `Features/N
 
 Returns `202 Accepted` with no body. A repeated call sends a repeated email (no deduplication). It fails with
 `404` for an unknown employee, and with `400` when a required parameter is missing or longer than 4000 characters.
-If the email can't be sent (the template is missing, or SMTP is down) it returns `400` with a generic message and logs an error.
+If the email can't be sent it logs an error and returns `503` when the mail server is unreachable or busy, and `400` with a generic message for any other failure (the template is missing, a recipient or the login is rejected).
 
 Supported `eventType` values (also visible in the OpenAPI document):
 
 | `eventType` | Email | Recipients | `parameters` |
 |---|---|---|---|
 | `EnglishLevelChanged` with `parameters` | `english_level_changed` (HTML) | To: the employee, CC: their HR manager | `currentLevel` (required), `previousLevel`, `strengths`, `improvementAreas` |
-| `EnglishLevelChanged` without `parameters` | `employee_event` | The employee's HR manager | — |
 | `EnglishGroupAssigned` | `english_group_assigned` (HTML) | The employee only | `groupName`, `schedule`, `sessionsPerWeek` (all required) |
 
 - `{employeeName}` comes from the Employee API, not from the caller. Every parameter value is HTML-encoded.
 - `strengths` and `improvementAreas` are lists, one item per line (`\n`); LeoHR renders each as a `<ul>`. An empty level shows as `-`.
 - When the HR manager of an `EnglishLevelChanged` employee has no `HrManagerId` (the Employee API leaves it empty for an
   ambiguous name), or has left, the email goes to the employee without CC and a warning is logged.
-- The generic `employee_event` email (parameters `{employeeName}`, `{eventType}`, `{eventDescription}`) fails with `400`
-  when the employee has no HR manager id, or the HR manager has left.
+- No current event type uses the generic `employee_event` email (parameters `{employeeName}`, `{eventType}`, `{eventDescription}`).
+  It is only the fallback in `NotificationsService` for a future event type without its own handler, and it goes to the HR
+  manager. It fails with `400` when the employee has no HR manager id, or the HR manager has left.
 
 All templates live in `email_templates` and HR can edit them. To add an event type, add a value to `EmployeeEventType` and
 a row to the table above; it uses the generic `employee_event` email unless `NotificationsService` gives it its own.
