@@ -82,6 +82,8 @@ These are per-promotion accounting artefacts, not activities the employee owns:
 
 - They are excluded everywhere an employee's own activities are listed or edited — the filter is
   `CarriedFromPromotionId == null` (see `EmployeeActivitiesService`).
+- The flag is also set on a pending activity adopted by a new promotion (`AdoptOrphanedAsync`), which is
+  not a clone, so the same filter hides it too (details: `memory/2026-10-16-carried-from-promotion.md`).
 - Deleting a promotion deletes its clones, so the `ON DELETE SET NULL` foreign key can't strip
   `CarriedFromPromotionId` and turn them back into standalone activities.
 

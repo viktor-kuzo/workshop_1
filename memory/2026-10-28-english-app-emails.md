@@ -13,4 +13,4 @@ Details:
 - It sends plain text; LeoHR HTML-escapes it and builds all the HTML. Empty optional values are left out, a cleared level is sent as `"-"`, `teacherId` is optional (no teacher → "TBD").
 - A new English email means a new LeoHR event type and template, not code in the English app.
 - Release order: LeoHR first, then the English app, or group events fail with 400.
-- If a student says the email never came, search the LeoHR log for the send. A failed one looks like `Failed to send email to <recipient> (+1 in CC) with subject Your English level has changed`. The recipient is a real address, so keep log excerpts out of tickets and chats.
+- If a student says the email never came, search the LeoHR log for the send. A failed one looks like `Failed to send email to <recipient> (+1 in CC) with subject Your English level has changed`. The recipient is a real address (`SmtpHttpClient` logs it, a known exception to the no-emails-in-logs rule 12 in `CLAUDE.md`), so keep log excerpts out of tickets and chats.
