@@ -26,6 +26,7 @@ public class OnboardingFlowsService(
     private const string ResourceName = "Onboarding flow";
     private const string TaskResourceName = OnboardingTaskQueries.TaskResourceName;
     private const int StartDateWindowYears = 1;
+    private const int StartingSoonDays = 7;
     private const string StartDateOutOfRangeMessage = "Start date must be within one year of today.";
 
     private readonly OnboardingFlowData data = new(db, employeeLookup, employeeApi, logger);
@@ -59,6 +60,33 @@ public class OnboardingFlowsService(
         FlowWarningContext warningContext = await data.LoadWarningContext();
         HashSet<int> tasksWithFields = await data.ResolveTaskIdsWithFields([flow]);
         return Result.Ok(OnboardingFlowMapper.MapToDto(flow, names, warningContext, types, tasksWithFields));
+    }
+
+    public async Task<PagedResult<StartingSoonFlowDto>> GetStartingSoon(StartingSoonFilterModel filter)
+    {
+        DateOnly from = filter.Today!.Value;
+        DateOnly to = from.AddDays(StartingSoonDays);
+
+        IQueryable<OnboardingFlowEntity> query = db.OnboardingFlows
+            .AsNoTracking()
+            .Where(f => f.StartDate >= from && f.StartDate <= to);
+        int totalCount = await query.CountAsync();
+
+        query = query.OrderBy(f => f.StartDate).ThenBy(f => f.Id);
+        if (filter.PageNumber is > 0 && filter.PageSize is > 0)
+        {
+            query = query.Skip((filter.PageNumber.Value - 1) * filter.PageSize.Value).Take(filter.PageSize.Value);
+        }
+
+        List<OnboardingFlowEntity> flows = await query.ToListAsync();
+        Dictionary<string, string> names = await data.ResolveEmployeeNames(flows.Select(f => f.ResponsiblePersonId));
+        return new PagedResult<StartingSoonFlowDto>(
+            [.. flows.Select(f => new StartingSoonFlowDto(
+                f.Id,
+                f.FullName,
+                f.StartDate,
+                names.GetValueOrDefault(f.ResponsiblePersonId)))],
+            totalCount);
     }
 
     public async Task<Result> ChangeResponsible(int id, ChangeResponsibleRequest request)

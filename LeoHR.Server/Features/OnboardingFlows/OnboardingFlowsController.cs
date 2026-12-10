@@ -3,6 +3,7 @@ using FluentResults;
 using LeoHR.Server.Features.OnboardingFlows.Dto;
 using LeoHR.Server.Shared.Extensions;
 using LeoHR.Server.Shared.Extensions.Authentication;
+using LeoHR.Server.Shared.Models.Filter;
 using LeoHR.Server.Shared.Onboarding;
 
 using Microsoft.AspNetCore.Authorization;
@@ -27,6 +28,13 @@ public class OnboardingFlowsController(IOnboardingFlowsService service, IOnboard
     {
         Result<OnboardingFlowDto> result = await service.GetById(id);
         return result.ToActionResult();
+    }
+
+    [HttpGet("starting-soon")]
+    [Authorize(Policy = nameof(Policies.OnboardingAdmin))]
+    public Task<PagedResult<StartingSoonFlowDto>> GetStartingSoon([FromQuery] StartingSoonFilterModel filter)
+    {
+        return service.GetStartingSoon(filter);
     }
 
     [HttpPut("{id:int}/responsible")]

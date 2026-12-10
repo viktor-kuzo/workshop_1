@@ -80,9 +80,21 @@ migration — see `LeoHR.Server/README.md`.
 ### Auth
 
 OIDC against Leobit IdentityServer (`test.identity.leobit.co` / `identity.leobit.co`). Client uses
-`angular-oauth2-oidc`; server uses JwtBearer (`AddLeoHRAuthentication`). Two authorization policies:
-`Policies.Default` (the default policy) and `Policies.Manage`. Controllers are `[Authorize]`; manage-only
-actions add `[Authorize(Policy = nameof(Policies.Manage))]`.
+`angular-oauth2-oidc`; server uses JwtBearer (`AddLeoHRAuthentication`). Policies live in
+`Shared/Extensions/Authentication/Policies.cs`; controllers are `[Authorize]` and narrow access per action with
+`[Authorize(Policy = nameof(Policies.X))]`:
+
+| Policy | Who |
+|---|---|
+| `Default` | any authenticated user (the default policy) |
+| `Manage` / `ManageRead` / `ManageAdmin` | LeoHRManage claim: write / read / admin |
+| `OnboardingTasks` | onboarding read, or a user with assigned tasks (service limits them to their own) |
+| `OnboardingWrite` | onboarding HR (write access) — set on the onboarding controllers at class level |
+| `OnboardingAdmin` | onboarding admins only (`ReadWrite` claim) — add on the action to exclude ordinary onboarding HR |
+| `Integrations` | `leohr.integrations` scope (service-to-service) |
+
+"Only onboarding admins" = put `[Authorize(Policy = nameof(Policies.OnboardingAdmin))]` on the action.
+"Same access as endpoint X" = copy X's policy.
 
 ### Backend — Vertical Slice Architecture
 
@@ -150,9 +162,11 @@ LeoHR.Server/
    - Fix a violation in the MR that meets it.
 4. **`Shared/`** holds cross-cutting infra (DbContexts, email, auth, Employee API) and types used by 2+ slices. Entities live in `Models/Entities/`.
 5. **Register in `Program.cs`** as `AddScoped<IXxx, XxxService>()`. Never forward a `Shared/` interface with `GetRequiredService<…Service>()`.
-6. **Results, not exceptions:** services return `Result`/`Result<T>`; controllers call `.ToActionResult()`.
+6. **Results, not exceptions:** services return `Result`/`Result<T>`; controllers call `.ToActionResult()`. A method that cannot fail (e.g. a plain list query with no id to look up) may return `List<T>`/`PagedResult<T>` directly. An unknown id is a failure: return `Result.Fail(new NotFoundError(...))` → 404.
 7. **Audited entities inherit `BaseAuditableEntity`**; never set its fields by hand.
 8. **Comments:** one line for a non-obvious *why*. Never describe UI behaviour.
 9. **HR-editable seed data** goes in raw SQL in a migration's `Up()`, not `HasData` (a later seed change overwrites HR's edits). `HasData` is only for read-only lists.
-10. **API dates are UTC `DateTime`:** every date in a response is a `DateTime` in UTC (ISO 8601 with `Z`); the client converts it to local time for display. Don't return `DateOnly`.
-11. **List endpoints are paged:** take a filter model derived from `BaseFilterModel` (`PageNumber`, `PageSize`) `[FromQuery]` and return `PagedResult<T>` (`Shared/Models/Filter/`). Never return a bare `List<T>`.
+10. **API dates:** a moment in time (created/updated, events) is a `DateTime` in UTC (ISO 8601 with `Z`); the client converts it to local time for display. A calendar day (e.g. a start date) is a `DateOnly` returned as-is (`"2026-11-19"`) — as a UTC timestamp it can shift to the previous day.
+11. **Lists that keep growing are paged** (promotions, employees): take a filter model derived from `BaseFilterModel` (`PageNumber`, `PageSize`) `[FromQuery]` and return `PagedResult<T>` (`Shared/Models/Filter/`). A list that stays small (a few dozen items at most, e.g. flows of one onboarding type) may return a plain `List<T>`.
+12. **"Today" is the caller's date, not the server's** (the server runs in UTC): when an endpoint compares with "today", the client sends its local date as a `DateOnly` query parameter (`[FromQuery, BindRequired] DateOnly today`, or a `Today` property on the filter model). Never use `DateTime.UtcNow` for this. The parameter is required even if the ticket doesn't list it.
+13. **Tickets win over these rules:** explicit acceptance criteria and tech-lead notes override a rule they contradict. Implement the ticket, and update the rule in the same MR if the exception is general.
