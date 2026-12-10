@@ -1,6 +1,6 @@
 # Flow warnings come from one place
 
-2026-10-27 · verified 2026-12-10
+2026-10-27
 
 Every place that says "this flow needs attention" uses `FlowWarnings.Build(flow, isCompleted, context)` with the context from `OnboardingFlowData.LoadWarningContext()`:
 

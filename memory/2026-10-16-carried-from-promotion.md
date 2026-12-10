@@ -1,6 +1,6 @@
 # CarriedFromPromotionId means two different things
 
-2026-10-16 · dev-a · re-verified 2026-12-10
+2026-10-16 · dev-a
 
 `EmployeeActivityEntity.CarriedFromPromotionId` is set by two writers, and the code comments only describe the first:
 

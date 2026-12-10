@@ -1,6 +1,6 @@
 # Employee API client caches the employee list
 
-2026-10-27 · dev-b · corrected 2026-12-10
+2026-10-27 · dev-b
 
 `EmployeeApiClient.GetAllAsync` returns the whole employee list. With the `EmployeeDataCache` feature flag on, it caches it in `IMemoryCache`:
 

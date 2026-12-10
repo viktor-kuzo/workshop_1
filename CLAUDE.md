@@ -25,8 +25,8 @@ cd LeoHR.Server && dotnet run --launch-profile Test    # backend on https://loca
 cd leohr.client && npm start                            # frontend on https://localhost:5002
 ```
 
-The Angular dev server proxies `/api` to the backend, `/connect/*` to the identity server, and `/v1` to
-TimeTracking (`src/proxy.conf.js`). Run alone (no backend env vars) it proxies `/api` to the deployed test API.
+The Angular dev server proxies `/api` to the backend and `/connect/*` to the identity server
+(`src/proxy.conf.js`). Run alone (no backend env vars) it proxies `/api` to the deployed test API.
 
 ### Backend (`LeoHR.Server/`)
 
@@ -47,13 +47,14 @@ npm install                       # CI uses: npm ci --legacy-peer-deps
 npm run lint                      # angular-eslint; template prefer-control-flow is an ERROR
 npm run format:check              # prettier (npm run format to fix)
 npm run build                     # prod build; add -- --configuration=test for the Test build
-npm test                          # Angular @angular/build:unit-test runner — NOTE: there are currently no *.spec.ts files
+npm test                          # Angular @angular/build:unit-test runner — only a few specs, all under src/app/promotions/
 ```
 
 A husky `pre-commit` hook runs `lint-staged` (prettier + `eslint --fix` on staged files).
 
 Backend tests live in `LeoHR.Server.IntegrationTests` (`dotnet test LeoHR.Server.IntegrationTests`; on a developer
-machine they start their own Postgres via Testcontainers, so Docker must be running). There are no frontend tests yet.
+machine they start their own Postgres via Testcontainers, so Docker must be running). Frontend: a few unit specs
+(promotions only) and a Playwright suite in `e2e/`, run by the CI `e2e-test` job against Test.
 
 ## Big-picture architecture
 
@@ -81,8 +82,8 @@ migration — see `LeoHR.Server/README.md`.
 ### Auth
 
 OIDC against Leobit IdentityServer (`test.identity.leobit.co` / `identity.leobit.co`). Client uses
-`angular-oauth2-oidc`; server uses JwtBearer (`AddLeoHRAuthentication`). Two authorization policies:
-`Policies.Default` (the default policy) and `Policies.Manage`. Controllers are `[Authorize]`; manage-only
+`angular-oauth2-oidc`; server uses JwtBearer (`AddLeoHRAuthentication`). Several authorization policies
+(`Shared/Extensions/Authentication/Policies.cs`), e.g. `Policies.Default` (the default policy) and `Policies.Manage`. Controllers are `[Authorize]`; manage-only
 actions add `[Authorize(Policy = nameof(Policies.Manage))]`.
 
 ### Backend — Vertical Slice Architecture
