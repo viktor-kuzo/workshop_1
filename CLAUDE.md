@@ -52,7 +52,8 @@ npm test                          # Angular @angular/build:unit-test runner — 
 
 A husky `pre-commit` hook runs `lint-staged` (prettier + `eslint --fix` on staged files).
 
-There is no backend test project. There are no frontend tests yet.
+Backend tests live in `LeoHR.Server.IntegrationTests` (`dotnet test LeoHR.Server.IntegrationTests`; on a developer
+machine they start their own Postgres via Testcontainers, so Docker must be running). There are no frontend tests yet.
 
 ## Big-picture architecture
 
@@ -118,6 +119,17 @@ and `LeoHR.Server/README.md`.
 `wwwroot/`, so a single ASP.NET process serves both the SPA and `/api`, reverse-proxied by Nginx on EC2.
 CI fails the build on `dotnet format --verify-no-changes`.
 
+The `integration-test` job runs `dotnet test LeoHR.Server.IntegrationTests` on every MR, `develop` and `master`; a
+failing test fails the pipeline.
+
+- Runners can't run Docker inside a job (no Docker-in-Docker, no mounted socket: both need a runner admin change and
+  give every job control of the host). So the job uses `postgres:16` as a GitLab service and sets
+  `LEOHR_TEST_CONNECTION_STRING`; when it is set, `LeoHrApiFactory` uses that database instead of Testcontainers.
+- `dotnet test` runs with `-p:ShouldRunNpmInstall=false`: the SDK image has no Node and the client `.esproj` would
+  try `npm install`.
+- No `retry:` on the job, so a flaky test isn't hidden.
+- `deploy-to-test` doesn't wait for the job (the MR is the gate); `deploy-to-production` does (`needs`).
+
 ---
 
 # LeoHR — Architecture Rules
@@ -156,3 +168,7 @@ LeoHR.Server/
 9. **HR-editable seed data** goes in raw SQL in a migration's `Up()`, not `HasData` (a later seed change overwrites HR's edits). `HasData` is only for read-only lists.
 10. **API dates are UTC `DateTime`:** every date in a response is a `DateTime` in UTC (ISO 8601 with `Z`); the client converts it to local time for display. Don't return `DateOnly`.
 11. **List endpoints are paged:** take a filter model derived from `BaseFilterModel` (`PageNumber`, `PageSize`) `[FromQuery]` and return `PagedResult<T>` (`Shared/Models/Filter/`). Never return a bare `List<T>`.
+12. **Employee data is personal data (GDPR):** employee records, promotions, activities and onboarding data.
+    - Never log personal fields (names, emails) and never put them in error messages; log ids.
+    - Treat logging, exports and new endpoints as sensitive.
+    - Only the HR roles that need the data should see it. Flag any change that widens who can.
