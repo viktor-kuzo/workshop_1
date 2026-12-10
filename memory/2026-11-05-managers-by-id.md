@@ -7,7 +7,7 @@ The Employee API returns `managerId` and `hrManagerId`. It matches the manager's
 - `ManagerId` / `HrManagerId` go `EmployeeJson` → `ApiEmployee` → `EmployeeRef`.
 - `EmailService` resolves the HR manager and the project manager with `IEmployeeLookup.GetByIdAsync` (through `FindActive`). **`GetByIdAsync` returns active people only.** No id, or a manager who has left → that role is dropped with a warning (`Email {TemplateId} for employee {EmployeeId} is sent without {Role}: no active person found`).
 - If no To recipient is left, nothing is sent and the call fails with a `BusinessRuleError` (400).
-- Callers that need leavers too (history screens) use `GetNamesByIdsAsync` or `GetActiveFlagsByIdAsync`, which don't filter on `Active`.
+- Callers that need leavers too (history screens and the leaver cleanup) use `GetNamesByIdsAsync` or `GetActiveFlagsByIdAsync`, which don't filter on `Active`.
 - The name lookups `GetEmailsByFullNamesAsync`, `GetActiveByFullNameAsync` and `FindSingleEmailByName` are removed. Names are kept only for display, filters and the promotion's `HrManager` snapshot.
 
 Why: with name matching, a namesake made emails go out without the manager or to the wrong person. Ids remove that.

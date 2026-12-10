@@ -58,12 +58,12 @@ machine they start their own Postgres via Testcontainers, so Docker must be runn
 
 ## Big-picture architecture
 
-### Two databases, one read-only
+### One database, one read-only external source
 
-| Context | DB | Access |
+| Source | What | Access |
 |---|---|---|
 | `LeoHrDbContext` | PostgreSQL (local Docker in dev) | read/write, `UseSnakeCaseNamingConvention`, EF migrations |
-| `TimeTrackingDbContext` | external SQL Server (`leobit.database.windows.net`) | **read-only** — `SaveChanges` throws; `NoTracking`; source of employee/time data; needs VPN |
+| Employee API (`IEmployeeApiClient`) | HTTP API, source of employee data (`EmployeeApi` in `appsettings.{Environment}.json`) | **read-only**, cached in memory (see `memory/2026-10-27-employee-api-client.md`) |
 
 Enum columns use `HasConversion<string>()`, so adding a new enum value (e.g. a Technology track) needs no
 migration — see `LeoHR.Server/README.md`.
@@ -74,7 +74,7 @@ migration — see `LeoHR.Server/README.md`.
 ### Config & secrets
 
 `appsettings.{Environment}.json` is committed (logging, identity authority, the local LeoHR connection string).
-`secrets.{Environment}.json` is **gitignored** and holds the TimeTracking connection string; it is loaded by
+`secrets.{Environment}.json` is **gitignored** and holds the LeoHR connection string, `EmployeeApi:Auth:ClientSecret` and the SMTP credentials; it is loaded by
 `Program.cs` and, at design time, by `LeoHrDbContextFactory`. Copy `secrets.template.json` to
 `secrets.Test.json` / `secrets.Production.json`. Environments: **Test** (local dev and the test server) and
 **Production**.

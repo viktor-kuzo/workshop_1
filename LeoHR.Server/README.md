@@ -69,7 +69,7 @@ LeoHR.Server/
 │   ├── EmailTemplates/
 │   └── AppSettings/               ← Same pattern, even for cross-cutting features
 ├── Shared/                        ← Everything cross-feature (behavior AND passive types)
-│   ├── Data/                      ← LeoHrDbContext, TimeTrackingDbContext
+│   ├── Data/                      ← LeoHrDbContext, LeoHrDbContextFactory
 │   ├── Employees/                 ← IEmployeeApiClient, IEmployeeLookup (Employee API)
 │   ├── EmployeeActivities/        ← IPromotionActivities (a write the EmployeeActivities slice owns)
 │   ├── Email/                     ← IEmailSender + impl
@@ -376,9 +376,9 @@ Supported `eventType` values (also visible in the OpenAPI document):
 - `{employeeName}` comes from the Employee API, not from the caller. Every parameter value is HTML-encoded.
 - `strengths` and `improvementAreas` are lists, one item per line (`\n`); LeoHR renders each as a `<ul>`. An empty level shows as `-`.
 - When the HR manager of an `EnglishLevelChanged` employee has no `HrManagerId` (the Employee API leaves it empty for an
-  ambiguous name), has left, or has no email, the email goes to the employee without CC and a warning is logged.
+  ambiguous name), or has left, the email goes to the employee without CC and a warning is logged.
 - The generic `employee_event` email (parameters `{employeeName}`, `{eventType}`, `{eventDescription}`) fails with `400`
-  when the employee has no HR manager id, or the HR manager has left or has no email.
+  when the employee has no HR manager id, or the HR manager has left.
 
 All templates live in `email_templates` and HR can edit them. To add an event type, add a value to `EmployeeEventType` and
 a row to the table above; it uses the generic `employee_event` email unless `NotificationsService` gives it its own.

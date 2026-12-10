@@ -14,12 +14,12 @@ from `LeoHrDbContext` and writes to them only through the owning slice. Full gui
 [`LeoHR.Server/README.md`](LeoHR.Server/README.md); the enforced rules are in
 [`CLAUDE.md`](CLAUDE.md).
 
-### Two databases
+### Data sources
 
-| Context | Database | Access |
+| Source | What | Access |
 |---|---|---|
 | `LeoHrDbContext` | PostgreSQL (local Docker in dev) | read/write, snake_case, EF migrations applied on startup |
-| `TimeTrackingDbContext` | external SQL Server (`leobit.database.windows.net`) | **read-only** — `SaveChanges` throws; source of employee and time-report data; needs VPN |
+| Employee API (`IEmployeeApiClient`) | HTTP API, source of employee data | **read-only**, cached in memory; needs the client secret from `secrets.{Environment}.json` |
 
 `LeoHrDbContext.SaveChangesAsync` fills audit fields (`CreatedAt`/`CreatedById`/`UpdatedAt`/`UpdatedBy`)
 for `BaseAuditableEntity` — never set them by hand. Enum columns use `HasConversion<string>()`, so a
@@ -28,7 +28,7 @@ new enum value needs no migration.
 ### Config, secrets, auth
 
 `appsettings.{Environment}.json` is committed; `secrets.{Environment}.json` is gitignored and holds
-the TimeTracking connection string (see "Set up secrets" below). Environments are **Test** (local dev
+the LeoHR connection string, the Employee API client secret and the SMTP credentials (see "Set up secrets" below). Environments are **Test** (local dev
 and the test server) and **Production**. Auth is OIDC against Leobit IdentityServer, with two
 policies: `Policies.Default` and `Policies.Manage` (manage-only controller actions add
 `[Authorize(Policy = nameof(Policies.Manage))]`).
@@ -82,8 +82,8 @@ These are per-promotion accounting artefacts, not activities the employee owns:
 
 - They are excluded everywhere an employee's own activities are listed or edited — the filter is
   `CarriedFromPromotionId == null` (see `EmployeeActivitiesService`).
-- The flag is also set on a pending activity adopted by a new promotion (`AdoptOrphanedAsync`), which is
-  not a clone, so the same filter hides it too (details: `memory/2026-10-16-carried-from-promotion.md`).
+- The flag is also set when a new promotion adopts a pending (`SelfReported`) activity from a finished
+  promotion (`AdoptOrphanedAsync`). That row is not a clone, but the same filter hides it too (details: `memory/2026-10-16-carried-from-promotion.md`).
 - Deleting a promotion deletes its clones, so the `ON DELETE SET NULL` foreign key can't strip
   `CarriedFromPromotionId` and turn them back into standalone activities.
 
@@ -92,7 +92,6 @@ These are per-promotion accounting artefacts, not activities the employee owns:
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - [Node.js 20+](https://nodejs.org/)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- Access to `leobit.database.windows.net` for the TimeTracking database (VPN or office network may be required)
 
 ## Getting started
 
@@ -110,12 +109,11 @@ This starts a local PostgreSQL instance (port 5432) and pgAdmin (port 8080) for 
 ### 3. Set up secrets
 
 Non-sensitive settings (`Logging`, `IdentityServer.Authority`, the LeoHR DB connection string) are stored in `appsettings.{Environment}.json` and committed to git.  
-Sensitive values (the TimeTracking connection string) are stored in **`secrets.{Environment}.json`** files — these are **gitignored** and must be created manually.
+Sensitive values (the Employee API client secret, SMTP credentials, the local LeoHR connection string) are stored in **`secrets.{Environment}.json`** files — these are **gitignored** and must be created manually.
 
 #### Where to get credentials
 
-TimeTracking credentials are stored in the team password manager (TeamPass).  
-If you don't have access, ask a teammate or the project lead.
+Ask a teammate or the project lead for the Employee API client secret and the SMTP credentials.
 
 #### Create the files
 
@@ -126,22 +124,15 @@ Copy-Item LeoHR.Server\secrets.template.json LeoHR.Server\secrets.Test.json
 Copy-Item LeoHR.Server\secrets.template.json LeoHR.Server\secrets.Production.json
 ```
 
-Then open each file and fill in the TimeTracking connection string:
+Then open each file and replace the placeholders. The template has the keys `ConnectionStrings:LeoHr`,
+`EmployeeApi:Auth:ClientSecret`, `Email:Credentials:Username` and `Email:Credentials:Password`.
 
-```json
-{
-  "ConnectionStrings": {
-    "TimeTracking": "Server=...;Database=...;User ID=...;Password=...;MultipleActiveResultSets=True;TrustServerCertificate=True;"
-  }
-}
-```
-
-| Secrets file | Environment | Database |
+| Secrets file | Environment | Employee API |
 |---|---|---|
-| `secrets.Test.json` | Local dev / Test server | LeobitTimetrackingTest |
-| `secrets.Production.json` | Production | LeobitTimetracking |
+| `secrets.Test.json` | Local dev / Test server | `https://test.api.employee.leobit.co` |
+| `secrets.Production.json` | Production | `https://api.employee.leobit.co` |
 
-The `LeoHr` connection string is already pre-configured in `appsettings.Test.json` and points to the local Docker container — no manual setup needed.
+The template's `LeoHr` value points to the local Docker container from `docker-compose`.
 
 #### Verify the files are ignored by git
 
@@ -178,10 +169,10 @@ Then open `https://localhost:5002` in the browser.
 
 ## Environment summary
 
-| Environment | `ASPNETCORE_ENVIRONMENT` | Identity Server | Database |
+| Environment | `ASPNETCORE_ENVIRONMENT` | Identity Server | Employee API |
 |---|---|---|---|
-| Local dev / Test server | `Test` | test.identity.leobit.co | LeobitTimetrackingTest |
-| Production | `Production` | identity.leobit.co | LeobitTimetracking |
+| Local dev / Test server | `Test` | test.identity.leobit.co | test.api.employee.leobit.co |
+| Production | `Production` | identity.leobit.co | api.employee.leobit.co |
 
 ## Angular builds
 
